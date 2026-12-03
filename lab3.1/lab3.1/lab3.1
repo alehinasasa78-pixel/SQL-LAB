@@ -19,6 +19,20 @@ CREATE TABLE IF NOT EXISTS contract (
     payment_moment DATETIME     NOT NULL,
     status         VARCHAR(15)  NOT NULL   -- 'installment' (розстрочка) = 11 символів
 );
+-- Перевірка (ДЗ п.4): кількість рядків у кожній таблиці
+SELECT * FROM branch;
+SELECT * FROM staff;
+SELECT * FROM student;
+SELECT * FROM course;
+SELECT * FROM contract;
+SELECT * FROM enrollment;
+SELECT 'branch' AS table_name, COUNT(*) AS rows_count FROM branch
+UNION ALL SELECT 'staff', COUNT(*) FROM staff
+UNION ALL SELECT 'student', COUNT(*) FROM student
+UNION ALL SELECT 'course', COUNT(*) FROM course
+UNION ALL SELECT 'contract', COUNT(*) FROM contract
+UNION ALL SELECT 'enrollment', COUNT(*) FROM enrollment;
+
 
 -- 2. PRIMARY KEY
 ALTER TABLE contract ADD PRIMARY KEY (contract_id);
