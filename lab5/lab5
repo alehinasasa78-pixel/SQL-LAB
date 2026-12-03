@@ -1,0 +1,206 @@
+-- ##### Lab_5/lab5_courses_joins.sql #####
+-- =====================================================================
+-- Лабораторна робота 5. Вибірка з кількох таблиць. SQL Joins.
+-- Предметна область: Інформаційна система курсів з програмування (БД courses)
+-- =====================================================================
+USE wordpress;
+
+-- 5.1 (Aliases) керівники школи: Director, Branch Manager
+SELECT
+    Керівники.staff_id  AS "Head ID",
+    Керівники.last_name AS "Head Last Name",
+    Керівники.first_name AS 'Head First Name',
+    Керівники.position  AS 'Head Title',
+    Керівники.hire_date AS 'Head Hire Date'
+FROM staff AS Керівники
+WHERE Керівники.position IN ('Director', 'Branch Manager')
+ORDER BY Керівники.staff_id;
+
+-- 5.2 (Self Join) працівники та їхні керівники
+SELECT
+    Працівники.staff_id   AS "Staff ID",
+    Працівники.last_name  AS "Staff Last Name",
+    Працівники.first_name AS 'Staff First Name',
+    Працівники.position   AS 'Staff Title',
+    Працівники.hire_date  AS 'Hire Date',
+    Керівники.staff_id    AS "Head ID",
+    Керівники.last_name   AS "Head Last Name",
+    Керівники.first_name  AS 'Head First Name',
+    Керівники.position    AS 'Head Title'
+FROM staff AS Працівники, staff AS Керівники
+WHERE Працівники.head_id = Керівники.staff_id
+ORDER BY Працівники.staff_id;
+
+-- 5.3 (Equijoin) працівники та назви філій
+SELECT
+    Працівники.staff_id   AS "Staff ID",
+    Працівники.last_name  AS "Staff Last Name",
+    Працівники.first_name AS 'Staff First Name',
+    Працівники.position   AS 'Staff Title',
+    Філія.branch_name     AS 'Branch Name'
+FROM staff AS Працівники, branch AS Філія
+WHERE Працівники.branch_id = Філія.branch_id
+ORDER BY Працівники.staff_id;
+
+-- 5.4 (INNER JOIN) працівники, які оформлювали договори
+SELECT
+    s.staff_id       AS "Staff ID",
+    s.last_name      AS "Staff Last Name",
+    s.first_name     AS 'Staff First Name',
+    s.position       AS 'Staff Title',
+    c.contract_id    AS 'Contract',
+    c.payment_moment AS 'Payment moment'
+FROM staff AS s
+INNER JOIN contract AS c ON s.staff_id = c.staff_id
+ORDER BY c.payment_moment;
+
+-- 5.5 (NATURAL JOIN) те саме (спільний стовпець - staff_id)
+SELECT
+    s.staff_id       AS "Staff ID",
+    s.last_name      AS "Staff Last Name",
+    s.first_name     AS 'Staff First Name',
+    s.position       AS 'Staff Title',
+    c.contract_id    AS 'Contract',
+    c.payment_moment AS 'Payment moment'
+FROM staff AS s
+NATURAL JOIN contract AS c
+ORDER BY c.payment_moment;
+
+-- 5.6 (JOIN кількох таблиць) договори: працівник + студент
+SELECT
+    s.staff_id       AS "Staff ID",
+    s.last_name      AS "Staff Last Name",
+    s.first_name     AS 'Staff First Name',
+    c.contract_id    AS 'Contract',
+    c.payment_moment AS 'Payment moment',
+    st.student_id    AS "Student ID",
+    st.last_name     AS "Student Last Name",
+    st.first_name    AS 'Student First Name'
+FROM staff AS s
+JOIN contract AS c  ON s.staff_id = c.staff_id
+-- 5.7 (LEFT JOIN) договори без студента (корпоративні оплати)
+SELECT
+    s.staff_id       AS "Staff ID",
+    s.last_name      AS "Staff Last Name",
+    s.first_name     AS 'Staff First Name',
+    c.contract_id    AS 'Contract',
+    c.student_id     AS 'Contract Student ID',
+    c.payment_moment AS 'Payment moment',
+    st.student_id    AS 'Student ID',
+    st.last_name     AS 'Student Last Name'
+FROM staff AS s
+NATURAL JOIN contract AS c
+LEFT JOIN student AS st USING (student_id)
+WHERE c.student_id IS NULL
+ORDER BY c.payment_moment;
+
+-- 5.8 (LEFT/RIGHT JOIN) організаційна структура: працівник + керівник + філія
+SELECT
+    s.staff_id      AS 'Staff ID',
+    s.last_name     AS 'Staff Last Name',
+    s.first_name    AS 'Staff First Name',
+    s.position      AS 'Staff Position',
+    h.staff_id      AS 'Head ID',
+    h.last_name     AS 'Head Last Name',
+    h.position      AS 'Head Position',
+    b.branch_id     AS 'Branch ID',
+    b.branch_name   AS 'Branch Name',
+    b.city          AS 'Branch City'
+FROM branch AS b
+RIGHT JOIN staff AS s ON s.branch_id = b.branch_id
+LEFT JOIN  staff AS h ON s.head_id   = h.staff_id
+ORDER BY s.staff_id;
+
+-- 5.9 (UNION) хто веде заняття, а хто - ні
+SELECT staff_id, first_name, last_name, position, 'Teaching' AS Responsibility
+FROM staff
+WHERE position LIKE '%Mentor%'
+UNION
+SELECT staff_id, first_name, last_name, position, 'Not Teaching'
+FROM staff
+WHERE position NOT LIKE '%Mentor%'
+ORDER BY last_name;
+
+
+-- =====================================================================
+-- ДОМАШНЄ ЗАВДАННЯ
+-- =====================================================================
+
+-- ДЗ 1. Усі записи на курси + студент + момент оплати договору, за Enrollment ID
+-- Спосіб 1: JOIN ... ON (LEFT JOIN, щоб не загубити корпоративні договори)
+SELECT
+    enrollment.enrollment_id  AS 'Enrollment ID',
+    course.course_name        AS 'Course name',
+    course.category           AS 'Course category',
+    contract.contract_id      AS 'Contract ID',
+    contract.payment_moment   AS 'Payment moment',
+    student.last_name         AS 'Student last name',
+    student.first_name        AS 'Student first name'
+FROM enrollment
+JOIN course        ON enrollment.course_id   = course.course_id
+JOIN contract      ON enrollment.contract_id = contract.contract_id
+LEFT JOIN student  ON contract.student_id    = student.student_id
+ORDER BY enrollment.enrollment_id;
+
+-- Спосіб 2: Equijoin через WHERE
+SELECT
+    enrollment.enrollment_id, course.course_name, course.category,
+    contract.contract_id, contract.payment_moment,
+    student.last_name, student.first_name
+FROM enrollment, course, contract, student
+WHERE enrollment.course_id   = course.course_id
+  AND enrollment.contract_id = contract.contract_id
+  AND contract.student_id    = student.student_id
+ORDER BY enrollment.enrollment_id;
+
+-- Спосіб 3: JOIN ... USING
+SELECT
+    enrollment.enrollment_id, course.course_name, course.category,
+    contract.contract_id, contract.payment_moment,
+    student.last_name, student.first_name
+FROM enrollment
+JOIN course       USING (course_id)
+JOIN contract     USING (contract_id)
+LEFT JOIN student USING (student_id)
+ORDER BY enrollment.enrollment_id;
+-- ДЗ 2. Працівники філії "Python Hub" і всі курси, оплачені з 2023-07-01 по 2023-10-01
+SELECT
+    enrollment.enrollment_id AS 'Enrollment ID',
+    staff.last_name          AS 'Staff last name',
+    staff.first_name         AS 'Staff first name',
+    branch.branch_name       AS 'Branch',
+    course.course_name       AS 'Course name',
+    course.category          AS 'Course category',
+    contract.contract_id     AS 'Contract ID',
+    contract.payment_moment  AS 'Payment moment',
+    student.last_name        AS 'Student last name',
+    student.first_name       AS 'Student first name'
+FROM enrollment
+JOIN course       ON enrollment.course_id   = course.course_id
+JOIN contract     ON enrollment.contract_id = contract.contract_id
+JOIN staff        ON contract.staff_id      = staff.staff_id
+JOIN branch       ON staff.branch_id        = branch.branch_id
+LEFT JOIN student ON contract.student_id    = student.student_id
+WHERE branch.branch_name = 'Python Hub'
+  AND contract.payment_moment >= '2023-07-01'
+  AND contract.payment_moment <  '2023-10-02'
+ORDER BY enrollment.enrollment_id;
+
+-- ДЗ 3. Усі студенти, студенти без договорів і договори без студентів (FULL JOIN)
+SELECT
+    st.student_id    AS 'Student ID',
+    st.last_name     AS 'Last Name',
+    st.first_name    AS 'First Name',
+    c.contract_id    AS 'Contract ID',
+    c.payment_moment AS 'Payment Moment'
+FROM student AS st
+LEFT JOIN contract AS c ON st.student_id = c.student_id
+UNION
+SELECT st.student_id, st.last_name, st.first_name, c.contract_id, c.payment_moment
+FROM student AS st
+RIGHT JOIN contract AS c ON st.student_id = c.student_id
+ORDER BY Contract ID;
+
+
+JOIN student  AS st ON c.student_id = st.student_id
+ORDER BY c.payment_moment;
