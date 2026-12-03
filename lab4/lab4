@@ -1,0 +1,143 @@
+-- ##### Lab_4/lab4_courses_simple_queries.sql #####
+-- =====================================================================
+-- Лабораторна робота 4. Прості запити. Вибірка даних з однієї таблиці.
+-- Предметна область: Інформаційна система курсів з програмування (БД courses)
+-- =====================================================================
+USE wordpress;
+
+-- 4.1 Весь персонал школи та вся інформація про нього
+SELECT * FROM staff;
+
+-- 4.2 id, логін, ім'я, прізвище, посада
+SELECT staff_id, user_name, first_name, last_name, position
+FROM staff;
+
+-- 4.3 (LIMIT) перші сім працівників
+SELECT staff_id, user_name, first_name, last_name, position
+FROM staff
+LIMIT 7;
+
+-- 4.4 (DISTINCT) унікальні посади
+SELECT DISTINCT position
+FROM staff;
+
+-- 4.5 (DISTINCT + ORDER BY) унікальні посади за алфавітом і у зворотньому порядку
+SELECT DISTINCT position FROM staff ORDER BY position ASC;
+SELECT DISTINCT position FROM staff ORDER BY position DESC;
+
+-- 4.6 (WHERE) усі ментори, відсортовані за датою прийому на роботу
+SELECT staff_id, user_name, first_name, last_name, position, hire_date
+FROM staff
+WHERE position = 'Mentor'
+ORDER BY hire_date;
+
+-- 4.7 (AND, OR) Mentor і Senior Mentor, прийняті після 01.01.2019, нові - першими
+SELECT staff_id, user_name, last_name, first_name, position, hire_date
+FROM staff
+WHERE (position = 'Mentor' OR position = 'Senior Mentor')
+  AND hire_date > '2019-01-01'
+ORDER BY hire_date DESC;
+
+-- 4.8 (IN, LIKE, NOT) усі, хто викладає (Junior/Mentor/Senior Mentor), прийняті після 01.01.2019
+-- Solution 1: IN
+SELECT last_name, first_name, position, hire_date
+FROM staff
+WHERE position IN ('Junior Mentor', 'Mentor', 'Senior Mentor')
+  AND hire_date > '2019-01-01'
+ORDER BY hire_date DESC;
+
+-- Solution 2: LIKE / NOT LIKE
+SELECT last_name, first_name, position, hire_date
+FROM staff
+WHERE position LIKE '%Mentor'
+  AND position NOT LIKE '%Methodologist%'
+  AND hire_date > '2019-01-01'
+ORDER BY hire_date DESC;
+
+-- 4.9 (NULL / NOT NULL) працівники з філією, а також ті, хто не має керівника
+SELECT staff_id, last_name, first_name, position, head_id, branch_id
+FROM staff
+WHERE head_id IS NULL
+   OR branch_id IS NOT NULL
+ORDER BY head_id;
+
+-- 4.10 (BETWEEN) отримали премію та прийняті на роботу у 2021 році
+SELECT last_name, first_name, position, hire_date, bonus
+FROM staff
+WHERE bonus IS NOT NULL
+  AND hire_date BETWEEN '2021-01-01' AND '2021-12-31'
+ORDER BY last_name;
+
+-- 4.11 (CASE) роль працівника у навчальному процесі
+SELECT
+    last_name,
+    first_name,
+    position,
+    CASE
+        WHEN position = 'Senior Mentor'  THEN 'Teaching, Code Review and Team Lead'
+        WHEN position = 'Mentor'         THEN 'Teaching and Code Review'
+        WHEN position = 'Junior Mentor'  THEN 'Only Practice Support'
+        WHEN position = 'Sales Manager'  THEN 'Only Sales'
+        ELSE 'Administrative Roles'
+    END AS 'Role in Education'
+FROM staff
+ORDER BY last_name;
+
+-- 4.12 (Aliases) звіт з перейменованими колонками
+SELECT
+    last_name AS 'Last Name',
+    first_name AS 'First Name',
+    position  AS 'Title',
+    hire_date AS 'Hire Date'
+FROM staff;
+
+
+-- =====================================================================
+-- ДОМАШНЄ ЗАВДАННЯ (таблиці student, contract, course)
+-- =====================================================================
+
+-- ДЗ 1. Усі зареєстровані студенти (всі поля), сортування за прізвищем
+SELECT *
+FROM student
+ORDER BY last_name, first_name;
+
+-- ДЗ 2. Унікальні мови / технології курсів за алфавітом
+SELECT DISTINCT language
+-- ДЗ 3. Коротка інформація про курси з Python, за назвою курсу
+SELECT course_name, language, category, level, price
+FROM course
+WHERE language = 'Python'
+ORDER BY course_name;
+
+-- ДЗ 4. Студентки 2000-2005 років народження, за прізвищем
+SELECT first_name, last_name, gender, birth_date, phone_number
+FROM student
+WHERE gender = 'F'
+  AND birth_date BETWEEN '2000-01-01' AND '2005-12-31'
+ORDER BY last_name;
+
+-- ДЗ 5. Курси Backend рівня Beginner, на які ще є вільні місця
+SELECT *
+FROM course
+WHERE category = 'Backend'
+  AND level = 'Beginner'
+  AND seats_available > 0
+ORDER BY course_name;
+
+-- ДЗ 6. Курси Backend АБО Frontend тривалістю 60 або 90 годин з вільними місцями
+SELECT *
+FROM course
+WHERE category IN ('Backend', 'Frontend')
+  AND duration_hours IN (60, 90)
+  AND seats_available > 0
+ORDER BY category, course_name;
+
+-- ДЗ 7. Договори без прив'язаного студента (корпоративні оплати, student_id NULL)
+SELECT *
+FROM contract
+WHERE student_id IS NULL
+ORDER BY payment_moment;
+
+
+FROM course
+ORDER BY language;
