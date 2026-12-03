@@ -1,0 +1,106 @@
+-- COURSES (Інформаційна система курсів з програмування): лаби 3, 3.1, дані, 4-7 у базі wordpress
+USE wordpress;
+-- щоб скрипт можна було запускати повторно: прибираємо лише таблиці courses
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS enrollment, contract, course, student, staff, branch;
+SET FOREIGN_KEY_CHECKS = 1;
+
+
+-- ##### Lab_3/courses.sql #####
+-- =====================================================================
+-- Лабораторна робота 3. Фізична модель БД предметної області
+-- "Інформаційна система курсів з програмування"  (БД: courses)
+-- Домашнє завдання, п.2. СУБД: MySQL 8.x
+--
+-- Відповідність сутностей загальній схемі "company":
+--   branch      (філія школи)            ~ department
+--   staff       (викладачі та персонал)  ~ employee
+--   student     (студенти)               ~ customer
+--   course      (курси)                  ~ product
+--   enrollment  (записи на курси/оплати) ~ orders
+-- =====================================================================
+
+-- (CREATE DATABASE пропущено: немає прав)
+USE wordpress;
+
+-- Філії (навчальні центри) школи. building_no - не обов'язкове
+CREATE TABLE branch (
+    branch_id   INT          NOT NULL,
+    branch_name VARCHAR(30)  NOT NULL,
+    city        VARCHAR(30)  NOT NULL DEFAULT 'Lviv',
+    street      VARCHAR(40)  NOT NULL,
+    building_no INT(3),
+    PRIMARY KEY (`branch_id`)
+);
+
+-- Персонал: викладачі (ментори), менеджери, адміністрація.
+-- head_id - безпосередній керівник (NULL у директора)
+CREATE TABLE staff (
+    staff_id    INT          NOT NULL,
+    user_name   VARCHAR(30)  NOT NULL,
+    first_name  VARCHAR(30)  NOT NULL,
+    last_name   VARCHAR(30)  NOT NULL,
+    position    VARCHAR(15)  NOT NULL,
+    hire_date   DATE         NOT NULL,
+    branch_id   INT,
+    head_id     INT,
+    rate        FLOAT        NOT NULL,
+    bonus       FLOAT,
+    PRIMARY KEY (`staff_id`)
+);
+
+-- Студенти. discount - не обов'язкове
+CREATE TABLE student (
+    student_id   INT          NOT NULL AUTO_INCREMENT,
+    first_name   VARCHAR(30)  NOT NULL,
+    last_name    VARCHAR(30)  NOT NULL,
+    gender       VARCHAR(1)   NOT NULL,
+    birth_date   DATE         NOT NULL,
+    phone_number INT(12)      NOT NULL,
+    email        VARCHAR(50)  NOT NULL,
+    discount     INT(2),
+    PRIMARY KEY (`student_id`)
+);
+
+-- Курси
+--   category        - напрям: Backend, Frontend, Mobile, Data Science, QA, DevOps
+--   language        - мова/технологія: Python, Java, JavaScript, C#, ...
+--   level           - Beginner / Intermediate / Advanced
+--   seats_available - вільні місця в найближчому потоці
+CREATE TABLE course (
+    course_id          INT           NOT NULL,
+    course_name        VARCHAR(40)   NOT NULL,
+    course_description VARCHAR(150)  NOT NULL,
+    category           VARCHAR(15)   NOT NULL,
+    language           VARCHAR(20)   NOT NULL,
+    level              VARCHAR(15)   NOT NULL,
+    duration_hours     INT           NOT NULL,
+    seats_available    INT           NOT NULL,
+    price              FLOAT         NOT NULL,
+    PRIMARY KEY (`course_id`)
+);
+
+-- Записи студентів на курси (продажі)
+CREATE TABLE enrollment (
+    enrollment_id  INT       NOT NULL AUTO_INCREMENT,
+    staff_id       INT       NOT NULL,
+    course_id      INT       NOT NULL,
+    student_id     INT       NOT NULL,
+    payment_type   INT       NOT NULL,
+    payment_moment DATETIME  NOT NULL,
+    seats          INT       NOT NULL,
+    PRIMARY KEY (`enrollment_id`)
+    -- Зовнішні ключі
+ALTER TABLE staff ADD CONSTRAINT staff_fk0
+    FOREIGN KEY (`branch_id`) REFERENCES `branch`(`branch_id`);
+ALTER TABLE staff ADD CONSTRAINT staff_fk1
+    FOREIGN KEY (`head_id`) REFERENCES `staff`(`staff_id`);
+ALTER TABLE enrollment ADD CONSTRAINT enrollment_fk0
+    FOREIGN KEY (`staff_id`) REFERENCES `staff`(`staff_id`);
+ALTER TABLE enrollment ADD CONSTRAINT enrollment_fk1
+    FOREIGN KEY (`course_id`) REFERENCES `course`(`course_id`);
+ALTER TABLE enrollment ADD CONSTRAINT enrollment_fk2
+    FOREIGN KEY (`student_id`) REFERENCES `student`(`student_id`);
+
+
+);
