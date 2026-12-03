@@ -1,0 +1,144 @@
+-- ##### Lab_6/lab6_courses_functions_group_by.sql #####
+-- =====================================================================
+-- Лабораторна робота 6. SQL Функції. Групування даних.
+-- Предметна область: Інформаційна система курсів з програмування (БД courses)
+-- =====================================================================
+USE wordpress;
+
+-- 6.1 (String) id з "0" до 5 символів, повне ім'я, корпоративний email
+SELECT
+    LPAD(staff_id, 5, '0')                                               AS 'Staff ID',
+    CONCAT_WS(' ', last_name, first_name)                                AS 'Full name',
+    CONCAT(LOWER(first_name), '.', LOWER(last_name), '@itcourses.com')   AS 'email'
+FROM staff;
+
+-- 6.2 (Date) дата прийому та стаж
+SELECT
+    first_name                                         AS 'First name',
+    last_name                                          AS 'Last name',
+    DATE_FORMAT(hire_date, '%d %M %Y')                 AS 'Date of hiring',
+    FORMAT(DATEDIFF(CURDATE(), hire_date) / 365.25, 1) AS 'Length of service',
+    TIMESTAMPDIFF(YEAR, hire_date, CURDATE())          AS 'Years of service'
+FROM staff;
+
+-- 6.3 (Aggregate) звіт 1: ставки
+SELECT
+    COUNT(*)  AS 'Кількість працівників',
+    MIN(rate) AS 'Найнижча ставка',
+    MAX(rate) AS 'Найвища ставка'
+FROM staff;
+
+-- 6.3 звіт 2: премії
+SELECT
+    COUNT(*)                        AS 'Кількість працівників',
+    COUNT(bonus)                    AS 'Отримали премію',
+    ROUND(AVG(bonus), 2)            AS 'Середня премія за співробітником',
+-- 6.4 (GROUP BY)
+-- 1) кількість філій
+SELECT COUNT(*) AS 'Кількість філій' FROM branch;
+-- 2) кількість міст
+SELECT COUNT(DISTINCT city) AS 'Кількість міст' FROM branch;
+-- 3) кількість працівників за посадами
+SELECT position, COUNT(*) AS 'Кількість'
+FROM staff
+GROUP BY position
+ORDER BY COUNT(*) DESC, position;
+-- 4) кількість працівників у кожній філії
+SELECT b.branch_name, b.city, COUNT(s.staff_id) AS 'Кількість працівників'
+FROM branch AS b
+LEFT JOIN staff AS s ON s.branch_id = b.branch_id
+GROUP BY b.branch_id, b.branch_name, b.city
+ORDER BY b.branch_name;
+-- 5) посади в кожній філії
+SELECT b.branch_name, s.position, COUNT(*) AS 'Кількість'
+FROM branch AS b
+JOIN staff AS s ON s.branch_id = b.branch_id
+GROUP BY b.branch_name, s.position
+ORDER BY b.branch_name, s.position;
+-- 6) кількість курсів за напрямами та середня ціна
+SELECT category, COUNT(*) AS 'Курсів', ROUND(AVG(price), 2) AS 'Середня ціна'
+FROM course
+GROUP BY category
+ORDER BY category;
+
+-- 6.5 (HAVING)
+-- а) викладацькі посади по філіях
+SELECT b.branch_name, s.position, COUNT(*) AS 'Кількість'
+FROM branch AS b
+JOIN staff AS s ON b.branch_id = s.branch_id
+GROUP BY b.branch_name, s.position
+HAVING s.position IN ('Junior Mentor', 'Mentor', 'Senior Mentor')
+ORDER BY b.branch_name, s.position;
+
+-- б) філії та посади, де працює лише один співробітник зі Львова
+SELECT b.branch_name, s.position, COUNT(*) AS 'Кількість'
+FROM branch AS b
+JOIN staff AS s ON b.branch_id = s.branch_id
+WHERE b.city = 'Lviv'
+GROUP BY b.branch_name, s.position
+HAVING COUNT(*) = 1
+ORDER BY b.branch_name, s.position;
+
+-- в) працівники, які оформили більше 10 договорів
+SELECT b.branch_name, s.last_name, s.first_name, s.position,
+       COUNT(c.contract_id) AS 'Contracts'
+FROM branch AS b
+JOIN staff AS s    ON b.branch_id = s.branch_id
+JOIN contract AS c ON s.staff_id  = c.staff_id
+GROUP BY s.staff_id, b.branch_name, s.last_name, s.first_name, s.position
+HAVING COUNT(c.contract_id) > 10
+ORDER BY COUNT(c.contract_id) DESC;
+
+
+-- =====================================================================
+-- ДОМАШНЄ ЗАВДАННЯ
+-- =====================================================================
+
+-- ДЗ 1. Курси: "Course ID" - 4 символи з "0"; "Назва курсу" - [мова] :: [назва без коду
+-- після "/"]; "Категорія" - [категорія] - [рівень] у верхньому регістрі. Сортування за мовою.
+SELECT
+    LPAD(course_id, 4, '0')                                                  AS 'Course ID',
+    UPPER(CONCAT(language, ' :: ', TRIM(SUBSTRING_INDEX(course_name, '/', 1)))) AS 'Назва курсу',
+    UPPER(CONCAT_WS(' - ', category, level))                                 AS 'Категорія'
+FROM course
+ORDER BY language, course_name;
+
+-- ДЗ 2. Виручка помісячно: Month (2 символи), Total revenue, 'Quater N - YYYY'
+SELECT
+    LPAD(MONTH(c.payment_moment), 2, '0')                         AS 'Month',
+    FORMAT(SUM(e.quantity * co.price), 2)                         AS 'Total revenue',
+    CONCAT('Quater ', QUARTER(c.payment_moment), ' - ', YEAR(c.payment_moment)) AS 'Sales Period'
+FROM enrollment AS e
+JOIN contract AS c ON e.contract_id = c.contract_id
+JOIN course   AS co ON e.course_id  = co.course_id
+GROUP BY Month, Sales Period   -- вимога ONLY_FULL_GROUP_BY
+ORDER BY MIN(c.payment_moment);
+
+-- ДЗ 3.1 Курси, які принесли дохід більше 200 000
+SELECT
+    co.course_id                          AS 'Course ID',
+    co.course_name                        AS 'Course name',
+    co.price                              AS 'Course Price',
+    SUM(e.quantity)                       AS 'Seats sold',
+    ROUND(SUM(e.quantity * co.price), 2)  AS 'Total Amount'
+FROM course AS co
+JOIN enrollment AS e ON co.course_id = e.course_id
+GROUP BY co.course_id, co.course_name, co.price
+HAVING SUM(e.quantity * co.price) > 200000
+ORDER BY SUM(e.quantity * co.price) DESC;
+-- ДЗ 3.2 ТОП-10 студентів за сумою оплат
+SELECT
+    LPAD(st.student_id, 3, '0')           AS 'Student ID',
+    st.last_name                          AS 'Student last name',
+    st.first_name                         AS 'Student first name',
+    ROUND(SUM(e.quantity * co.price), 2)  AS 'Total Amount'
+FROM student AS st
+JOIN contract   AS c  ON st.student_id = c.student_id
+JOIN enrollment AS e  ON c.contract_id = e.contract_id
+JOIN course     AS co ON e.course_id   = co.course_id
+GROUP BY st.student_id, st.last_name, st.first_name
+ORDER BY SUM(e.quantity * co.price) DESC
+LIMIT 10;
+
+    ROUND(SUM(bonus) / COUNT(*), 2) AS 'Середня премія по школі'
+FROM staff;
