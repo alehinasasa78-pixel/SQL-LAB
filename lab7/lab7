@@ -1,0 +1,153 @@
+-- ##### Lab_7/lab7_courses_subqueries.sql #####
+-- =====================================================================
+-- Лабораторна робота 7. Вкладені запити (Subqueries).
+-- Предметна область: Інформаційна система курсів з програмування (БД courses)
+-- =====================================================================
+USE wordpress;
+
+-- 7.1 (WHERE + IN) email працівників львівських філій
+SELECT
+    LPAD(staff_id, 5, '0')                                             AS 'Staff ID',
+    CONCAT_WS(' ', last_name, first_name)                              AS 'Full name',
+    CONCAT(LOWER(first_name), '.', LOWER(last_name), '@itcourses.com') AS 'email'
+FROM staff
+WHERE branch_id IN (SELECT branch_id FROM branch WHERE city = 'Lviv')
+ORDER BY staff_id;
+
+-- 7.1 (б) EXISTS: працівники, які оформили хоча б один договір
+SELECT s.staff_id, s.last_name, s.first_name, s.position
+FROM staff AS s
+WHERE EXISTS (SELECT 1 FROM contract AS c WHERE c.staff_id = s.staff_id)
+ORDER BY s.staff_id;
+
+-- 7.2 (скалярний підзапит) стаж вищий за середній по школі
+SELECT
+    first_name, last_name,
+    DATE_FORMAT(hire_date, '%d %M %Y')        AS 'Date of hiring',
+    TIMESTAMPDIFF(YEAR, hire_date, CURDATE()) AS 'Years of service',
+    (SELECT ROUND(AVG(TIMESTAMPDIFF(YEAR, hire_date, CURDATE())), 1) FROM staff) AS 'Average'
+FROM staff
+WHERE TIMESTAMPDIFF(YEAR, hire_date, CURDATE()) >
+      (SELECT AVG(TIMESTAMPDIFF(YEAR, hire_date, CURDATE())) FROM staff)
+ORDER BY hire_date;
+
+-- 7.3 а) хто має найвищу та найнижчу ставку
+SELECT staff_id, last_name, first_name, position, rate
+FROM staff
+WHERE rate = (SELECT MAX(rate) FROM staff)
+   OR rate = (SELECT MIN(rate) FROM staff)
+ORDER BY rate DESC;
+
+-- 7.3 б) зведений звіт скалярними підзапитами
+SELECT
+    (SELECT COUNT(*)     FROM staff)                   AS 'Працівників',
+    (SELECT COUNT(bonus) FROM staff)                   AS 'З премією',
+    (SELECT ROUND(AVG(bonus), 2) FROM staff)           AS 'Середня премія (преміювані)',
+    (SELECT ROUND(AVG(IFNULL(bonus, 0)), 2) FROM staff) AS 'Середня премія (усі)';
+
+-- 7.3 в) курси, дорожчі за середню ціну курсу
+SELECT course_name, category, level, price
+FROM course
+WHERE price > (SELECT AVG(price) FROM course)
+ORDER BY price DESC;
+
+-- 7.4 а) кількість працівників у кожній філії - корельований підзапит
+SELECT
+    b.branch_name,
+    b.city,
+    (SELECT COUNT(*) FROM staff AS s WHERE s.branch_id = b.branch_id) AS 'Працівників'
+FROM branch AS b
+ORDER BY b.branch_name;
+
+-- 7.4 б) посади по філіях - похідна таблиця у FROM
+SELECT b.branch_name, t.position, t.cnt AS 'Кількість'
+FROM (SELECT branch_id, position, COUNT(*) AS cnt
+      FROM staff
+      GROUP BY branch_id, position) AS t
+JOIN branch AS b ON b.branch_id = t.branch_id
+ORDER BY b.branch_name, t.position;
+
+-- 7.5 а) працівники, які оформили більше 10 договорів (IN + HAVING у підзапиті)
+SELECT
+    s.last_name, s.first_name, s.position,
+    (SELECT COUNT(*) FROM contract AS c WHERE c.staff_id = s.staff_id) AS 'Contracts'
+FROM staff AS s
+WHERE s.staff_id IN (SELECT staff_id FROM contract GROUP BY staff_id HAVING COUNT(*) > 10)
+ORDER BY Contracts DESC;
+-- 7.5 б) кількість договорів вища за середню на одного менеджера (підзапит у HAVING)
+SELECT s.last_name, s.first_name, COUNT(c.contract_id) AS 'Contracts'
+FROM staff AS s
+JOIN contract AS c ON s.staff_id = c.staff_id
+GROUP BY s.staff_id, s.last_name, s.first_name
+HAVING COUNT(c.contract_id) > (SELECT AVG(cnt)
+                               FROM (SELECT COUNT(*) AS cnt FROM contract GROUP BY staff_id) AS x)
+ORDER BY Contracts DESC;
+
+-- 7.5 в) курси, на які ніхто не записався (NOT IN)
+SELECT course_id, course_name
+FROM course
+WHERE course_id NOT IN (SELECT course_id FROM enrollment);
+
+-- 7.5 г) студенти без жодного договору (NOT EXISTS)
+SELECT st.student_id, st.last_name, st.first_name
+FROM student AS st
+WHERE NOT EXISTS (SELECT 1 FROM contract AS c WHERE c.student_id = st.student_id);
+
+
+-- =====================================================================
+-- ДОМАШНЄ ЗАВДАННЯ (з вкладеними запитами)
+-- =====================================================================
+
+-- ДЗ 1. Форматований список курсів, на які були записи
+SELECT
+    LPAD(course_id, 4, '0')                                                     AS 'Course ID',
+    UPPER(CONCAT(language, ' :: ', TRIM(SUBSTRING_INDEX(course_name, '/', 1)))) AS 'Назва курсу',
+    UPPER(CONCAT_WS(' - ', category, level))                                    AS 'Категорія'
+FROM course
+WHERE course_id IN (SELECT course_id FROM enrollment)
+ORDER BY language, course_name;
+
+-- ДЗ 2. Виручка помісячно через похідну таблицю
+SELECT
+    LPAD(t.m, 2, '0')                  AS 'Month',
+    FORMAT(SUM(t.line_total), 2)       AS 'Total revenue',
+    CONCAT('Quater ', t.q, ' - ', t.y) AS 'Sales Period'
+FROM (SELECT
+          YEAR(c.payment_moment)    AS y,
+          QUARTER(c.payment_moment) AS q,
+          MONTH(c.payment_moment)   AS m,
+          e.quantity * (SELECT co.price FROM course AS co WHERE co.course_id = e.course_id) AS line_total
+      FROM enrollment AS e
+      JOIN contract AS c ON e.contract_id = c.contract_id) AS t
+GROUP BY t.y, t.q, t.m
+ORDER BY t.y, t.m;
+
+-- ДЗ 3.1 Курси з доходом більше 200 000 (похідна таблиця)
+SELECT t.course_id AS 'Course ID', t.course_name AS 'Course name',
+       t.seats AS 'Seats sold', ROUND(t.total, 2) AS 'Total Amount'
+FROM (SELECT co.course_id, co.course_name,
+             SUM(e.quantity) AS seats,
+             SUM(e.quantity * co.price) AS total
+      FROM course AS co
+      JOIN enrollment AS e ON co.course_id = e.course_id
+      GROUP BY co.course_id, co.course_name) AS t
+WHERE t.total > 200000
+ORDER BY t.total DESC;
+
+-- ДЗ 3.2 ТОП-10 студентів за сумою оплат (похідна таблиця сум по договорах)
+SELECT
+    LPAD(st.student_id, 3, '0')   AS 'Student ID',
+    st.last_name                  AS 'Student last name',
+    st.first_name                 AS 'Student first name',
+    ROUND(SUM(ct.total), 2)       AS 'Total Amount'
+FROM student AS st
+JOIN contract AS c ON st.student_id = c.student_id
+JOIN (SELECT e.contract_id, SUM(e.quantity * co.price) AS total
+      FROM enrollment AS e
+      JOIN course AS co ON e.course_id = co.course_id
+      GROUP BY e.contract_id) AS ct ON ct.contract_id = c.contract_id
+GROUP BY st.student_id, st.last_name, st.first_name
+ORDER BY SUM(ct.total) DESC
+LIMIT 10;
+WHERE s.staff_id IN (SELECT staff_id FROM contract GROUP BY staff_id HAVING COUNT(*) > 10)
+ORDER BY Contracts DESC;
