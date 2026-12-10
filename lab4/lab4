@@ -1,4 +1,3 @@
--- ##### Lab_4/lab4_courses_simple_queries.sql #####
 -- =====================================================================
 -- Лабораторна робота 4. Прості запити. Вибірка даних з однієї таблиці.
 -- Предметна область: Інформаційна система курсів з програмування (БД courses)
@@ -103,6 +102,9 @@ ORDER BY last_name, first_name;
 
 -- ДЗ 2. Унікальні мови / технології курсів за алфавітом
 SELECT DISTINCT language
+FROM course
+ORDER BY language;
+
 -- ДЗ 3. Коротка інформація про курси з Python, за назвою курсу
 SELECT course_name, language, category, level, price
 FROM course
@@ -123,7 +125,6 @@ WHERE category = 'Backend'
   AND level = 'Beginner'
   AND seats_available > 0
 ORDER BY course_name;
-
 -- ДЗ 6. Курси Backend АБО Frontend тривалістю 60 або 90 годин з вільними місцями
 SELECT *
 FROM course
@@ -137,7 +138,3 @@ SELECT *
 FROM contract
 WHERE student_id IS NULL
 ORDER BY payment_moment;
-
-
-FROM course
-ORDER BY language;
