@@ -1,15 +1,103 @@
--- ##### Lab_3.1/lab3_1_courses_alter.sql #####
 -- =====================================================================
 -- Лабораторна робота 3.1. Предметна область "Курси з програмування"
--- Порядок: ../Lab_3/courses.sql -> цей скрипт -> courses_data.sql
+-- Скрипт самодостатній: спершу відтворює структуру з Лаби 3,
+-- потім ALTER (Лаба 3.1) і наповнення даними (ДЗ п.3).
+-- Запуск: сервер ubuntu, база wordpress.
 --
 -- Бізнес-логіка: студент оплачує ДОГОВІР (contract), який оформлює один
 -- менеджер/ментор і який містить один або більше курсів (рядки enrollment).
 -- Договір може бути без студента (student_id NULL) - корпоративна оплата
 -- компанією-партнером до реєстрації студентів.
 -- =====================================================================
+
 USE wordpress;
 
+-- Скидання: видаляємо лише таблиці курсів (якщо вже є), щоб скрипт можна було запускати повторно
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS enrollment, contract, course, student, staff, branch;
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ===== Крок 0. Структура з Лаби 3 =====
+-- Філії (навчальні центри) школи. building_no - не обов'язкове
+CREATE TABLE branch (
+    branch_id   INT          NOT NULL,
+    branch_name VARCHAR(30)  NOT NULL,
+    city        VARCHAR(30)  NOT NULL DEFAULT 'Lviv',
+    street      VARCHAR(40)  NOT NULL,
+    building_no INT(3),
+    PRIMARY KEY (`branch_id`)
+);
+
+-- Персонал: викладачі (ментори), менеджери, адміністрація.
+-- head_id - безпосередній керівник (NULL у директора)
+CREATE TABLE staff (
+    staff_id    INT          NOT NULL,
+    user_name   VARCHAR(30)  NOT NULL,
+    first_name  VARCHAR(30)  NOT NULL,
+    last_name   VARCHAR(30)  NOT NULL,
+    position    VARCHAR(15)  NOT NULL,
+    hire_date   DATE         NOT NULL,
+    branch_id   INT,
+    head_id     INT,
+    rate        FLOAT        NOT NULL,
+    bonus       FLOAT,
+    PRIMARY KEY (`staff_id`)
+);
+
+-- Студенти. discount - не обов'язкове
+CREATE TABLE student (
+    student_id   INT          NOT NULL AUTO_INCREMENT,
+    first_name   VARCHAR(30)  NOT NULL,
+    last_name    VARCHAR(30)  NOT NULL,
+    gender       VARCHAR(1)   NOT NULL,
+    birth_date   DATE         NOT NULL,
+    phone_number INT(12)      NOT NULL,
+    email        VARCHAR(50)  NOT NULL,
+    discount     INT(2),
+    PRIMARY KEY (`student_id`)
+);
+
+-- Курси
+--   category        - напрям: Backend, Frontend, Mobile, Data Science, QA, DevOps
+--   language        - мова/технологія: Python, Java, JavaScript, C#, ...
+--   level           - Beginner / Intermediate / Advanced
+--   seats_available - вільні місця в найближчому потоці
+CREATE TABLE course (
+    course_id          INT           NOT NULL,
+    course_name        VARCHAR(40)   NOT NULL,
+    course_description VARCHAR(150)  NOT NULL,
+    category           VARCHAR(15)   NOT NULL,
+    language           VARCHAR(20)   NOT NULL,
+    level              VARCHAR(15)   NOT NULL,
+    duration_hours     INT           NOT NULL,
+    seats_available    INT           NOT NULL,
+    price              FLOAT         NOT NULL,
+    PRIMARY KEY (`course_id`)
+);
+
+-- Записи студентів на курси (продажі)
+CREATE TABLE enrollment (
+    enrollment_id  INT       NOT NULL AUTO_INCREMENT,
+    staff_id       INT       NOT NULL,
+    course_id      INT       NOT NULL,
+    student_id     INT       NOT NULL,
+    payment_type   INT       NOT NULL,
+    payment_moment DATETIME  NOT NULL,
+    seats          INT       NOT NULL,
+    PRIMARY KEY (`enrollment_id`)
+);
+
+-- Зовнішні ключі
+ALTER TABLE staff ADD CONSTRAINT staff_fk0
+    FOREIGN KEY (`branch_id`) REFERENCES `branch`(`branch_id`);
+ALTER TABLE staff ADD CONSTRAINT staff_fk1
+    FOREIGN KEY (`head_id`) REFERENCES `staff`(`staff_id`);
+ALTER TABLE enrollment ADD CONSTRAINT enrollment_fk0
+    FOREIGN KEY (`staff_id`) REFERENCES `staff`(`staff_id`);
+ALTER TABLE enrollment ADD CONSTRAINT enrollment_fk1
+    FOREIGN KEY (`course_id`) REFERENCES `course`(`course_id`);
+ALTER TABLE enrollment ADD CONSTRAINT enrollment_fk2
+-- ===== Лаба 3.1. ALTER =====
 -- 1. CREATE TABLE contract (~ invoice)
 CREATE TABLE IF NOT EXISTS contract (
     contract_id    BIGINT(15)   NOT NULL,
@@ -19,20 +107,6 @@ CREATE TABLE IF NOT EXISTS contract (
     payment_moment DATETIME     NOT NULL,
     status         VARCHAR(15)  NOT NULL   -- 'installment' (розстрочка) = 11 символів
 );
--- Перевірка (ДЗ п.4): кількість рядків у кожній таблиці
-SELECT * FROM branch;
-SELECT * FROM staff;
-SELECT * FROM student;
-SELECT * FROM course;
-SELECT * FROM contract;
-SELECT * FROM enrollment;
-SELECT 'branch' AS table_name, COUNT(*) AS rows_count FROM branch
-UNION ALL SELECT 'staff', COUNT(*) FROM staff
-UNION ALL SELECT 'student', COUNT(*) FROM student
-UNION ALL SELECT 'course', COUNT(*) FROM course
-UNION ALL SELECT 'contract', COUNT(*) FROM contract
-UNION ALL SELECT 'enrollment', COUNT(*) FROM enrollment;
-
 
 -- 2. PRIMARY KEY
 ALTER TABLE contract ADD PRIMARY KEY (contract_id);
@@ -81,6 +155,8 @@ ALTER TABLE course     ALTER seats_available SET DEFAULT 20;                 -- 
 ALTER TABLE enrollment ALTER quantity        SET DEFAULT 1;
 ALTER TABLE contract   ALTER status          SET DEFAULT 'paid';
 ALTER TABLE enrollment MODIFY enroll_datetime DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE contract   MODIFY payment_moment  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
 SHOW CREATE TABLE branch;
 SHOW CREATE TABLE staff;
 SHOW CREATE TABLE student;
@@ -88,13 +164,7 @@ SHOW CREATE TABLE course;
 SHOW CREATE TABLE contract;
 SHOW CREATE TABLE enrollment;
 
-
--- ##### Lab_3.1/courses_data.sql #####
--- =====================================================================
--- Лаб. 3.1, ДЗ п.3. Наповнення БД courses даними (поетапно по таблицях)
--- Порядок: branch -> staff -> student -> course -> contract -> enrollment
--- =====================================================================
-USE wordpress;
+-- ===== ДЗ п.3. Наповнення даними =====
 
 -- 1) Філії
 INSERT INTO branch (branch_id, branch_name, city, street, building_no) VALUES
@@ -103,7 +173,6 @@ INSERT INTO branch (branch_id, branch_name, city, street, building_no) VALUES
 (3,'Web Studio','Kyiv','Khreshchatyk St',NULL),
 (4,'Data Point','Odesa','Derybasivska St',15),
 (5,'Mobile Space','Kharkiv','Sumska St',40);
-
 -- 2) Персонал (керівники вставляються раніше підлеглих)
 INSERT INTO staff (staff_id, user_name, first_name, last_name, position, hire_date, branch_id, head_id, rate, bonus) VALUES
 (1,'AndrijKovalenko','Andrij','Kovalenko','Director','2015-03-02',1,NULL,95000,NULL),
@@ -249,7 +318,8 @@ INSERT INTO contract (contract_id, staff_id, student_id, payment_method, payment
 (20240205223802,18,4,2,'2024-02-05 22:38:02','paid'),
 (20230517231433,12,2,1,'2023-05-17 23:14:33','paid'),
 (20231116093856,12,NULL,3,'2023-11-16 09:38:56','paid'),
-(20230324235229,24,16,3,'2023-03-24 23:52:29','paid'),
+
+    FOREIGN KEY (`student_id`) REFERENCES `student`(`student_id`);(20230324235229,24,16,3,'2023-03-24 23:52:29','paid'),
 (20231218171730,14,7,3,'2023-12-18 17:17:30','paid'),
 (20231030123821,21,1,2,'2023-10-30 12:38:21','paid'),
 (20231122125834,18,18,2,'2023-11-22 12:58:34','installment'),
@@ -319,7 +389,6 @@ INSERT INTO contract (contract_id, staff_id, student_id, payment_method, payment
 (20230428023917,14,14,1,'2023-04-28 02:39:17','paid'),
 (20231030115003,12,3,2,'2023-10-30 11:50:03','paid'),
 (20230314123653,18,5,1,'2023-03-14 12:36:53','paid'),
-(20231124005239,11,NULL,1,'2023-11-24 00:52:39','paid');
 -- 6) Записи на курси
 INSERT INTO enrollment (course_id, contract_id, enroll_datetime, quantity) VALUES
 (104,20230311012706,'2023-03-11 01:27:06',1),
@@ -398,7 +467,6 @@ INSERT INTO enrollment (course_id, contract_id, enroll_datetime, quantity) VALUE
 (102,20231209201201,'2023-12-09 20:12:01',1),
 (101,20231209201201,'2023-12-09 20:12:01',1),
 (108,20231209201201,'2023-12-09 20:12:01',1),
-(107,20230526130453,'2023-05-26 13:04:53',1),
 (107,20230526130453,'2023-05-26 13:04:53',1),
 (115,20230526130453,'2023-05-26 13:04:53',1),
 (101,20240524170216,'2024-05-24 17:02:16',1),
@@ -571,4 +639,17 @@ INSERT INTO enrollment (course_id, contract_id, enroll_datetime, quantity) VALUE
 (116,20230314123653,'2023-03-14 12:36:53',1),
 (114,20231124005239,'2023-11-24 00:52:39',2),
 (110,20231124005239,'2023-11-24 00:52:39',3);
-ALTER TABLE contract   MODIFY payment_moment  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP;
+-- Перевірка (ДЗ п.4): кількість рядків у кожній таблиці
+SELECT * FROM branch;
+SELECT * FROM staff;
+SELECT * FROM student;
+SELECT * FROM course;
+SELECT * FROM contract;
+SELECT * FROM enrollment;
+SELECT 'branch' AS table_name, COUNT(*) AS rows_count FROM branch
+UNION ALL SELECT 'staff', COUNT(*) FROM staff
+UNION ALL SELECT 'student', COUNT(*) FROM student
+UNION ALL SELECT 'course', COUNT(*) FROM course
+UNION ALL SELECT 'contract', COUNT(*) FROM contract
+UNION ALL SELECT 'enrollment', COUNT(*) FROM enrollment;
+(20231124005239,11,NULL,1,'2023-11-24 00:52:39','paid');
