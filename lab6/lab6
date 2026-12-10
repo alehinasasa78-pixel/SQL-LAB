@@ -1,4 +1,3 @@
--- ##### Lab_6/lab6_courses_functions_group_by.sql #####
 -- =====================================================================
 -- Лабораторна робота 6. SQL Функції. Групування даних.
 -- Предметна область: Інформаційна система курсів з програмування (БД courses)
@@ -33,6 +32,9 @@ SELECT
     COUNT(*)                        AS 'Кількість працівників',
     COUNT(bonus)                    AS 'Отримали премію',
     ROUND(AVG(bonus), 2)            AS 'Середня премія за співробітником',
+    ROUND(SUM(bonus) / COUNT(*), 2) AS 'Середня премія по школі'
+FROM staff;
+
 -- 6.4 (GROUP BY)
 -- 1) кількість філій
 SELECT COUNT(*) AS 'Кількість філій' FROM branch;
@@ -93,7 +95,6 @@ ORDER BY COUNT(c.contract_id) DESC;
 -- =====================================================================
 -- ДОМАШНЄ ЗАВДАННЯ
 -- =====================================================================
-
 -- ДЗ 1. Курси: "Course ID" - 4 символи з "0"; "Назва курсу" - [мова] :: [назва без коду
 -- після "/"]; "Категорія" - [категорія] - [рівень] у верхньому регістрі. Сортування за мовою.
 SELECT
@@ -126,6 +127,7 @@ JOIN enrollment AS e ON co.course_id = e.course_id
 GROUP BY co.course_id, co.course_name, co.price
 HAVING SUM(e.quantity * co.price) > 200000
 ORDER BY SUM(e.quantity * co.price) DESC;
+
 -- ДЗ 3.2 ТОП-10 студентів за сумою оплат
 SELECT
     LPAD(st.student_id, 3, '0')           AS 'Student ID',
@@ -139,6 +141,3 @@ JOIN course     AS co ON e.course_id   = co.course_id
 GROUP BY st.student_id, st.last_name, st.first_name
 ORDER BY SUM(e.quantity * co.price) DESC
 LIMIT 10;
-
-    ROUND(SUM(bonus) / COUNT(*), 2) AS 'Середня премія по школі'
-FROM staff;
