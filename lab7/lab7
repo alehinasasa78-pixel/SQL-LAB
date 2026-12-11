@@ -1,4 +1,3 @@
--- ##### Lab_7/lab7_courses_subqueries.sql #####
 -- =====================================================================
 -- Лабораторна робота 7. Вкладені запити (Subqueries).
 -- Предметна область: Інформаційна система курсів з програмування (БД courses)
@@ -74,6 +73,7 @@ SELECT
 FROM staff AS s
 WHERE s.staff_id IN (SELECT staff_id FROM contract GROUP BY staff_id HAVING COUNT(*) > 10)
 ORDER BY Contracts DESC;
+
 -- 7.5 б) кількість договорів вища за середню на одного менеджера (підзапит у HAVING)
 SELECT s.last_name, s.first_name, COUNT(c.contract_id) AS 'Contracts'
 FROM staff AS s
@@ -97,7 +97,6 @@ WHERE NOT EXISTS (SELECT 1 FROM contract AS c WHERE c.student_id = st.student_id
 -- =====================================================================
 -- ДОМАШНЄ ЗАВДАННЯ (з вкладеними запитами)
 -- =====================================================================
-
 -- ДЗ 1. Форматований список курсів, на які були записи
 SELECT
     LPAD(course_id, 4, '0')                                                     AS 'Course ID',
@@ -149,5 +148,3 @@ JOIN (SELECT e.contract_id, SUM(e.quantity * co.price) AS total
 GROUP BY st.student_id, st.last_name, st.first_name
 ORDER BY SUM(ct.total) DESC
 LIMIT 10;
-WHERE s.staff_id IN (SELECT staff_id FROM contract GROUP BY staff_id HAVING COUNT(*) > 10)
-ORDER BY Contracts DESC;
