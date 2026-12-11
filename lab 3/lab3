@@ -1,59 +1,56 @@
 -- =====================================================================
 -- Лабораторна робота 3. Фізична модель БД предметної області
--- "Інформаційна система для барбершопу"  (БД: barbershop)
+-- "Інформаційна система курсів з програмування"  (БД: courses)
 -- Домашнє завдання, п.2. СУБД: MySQL 8.x
 --
 -- Відповідність сутностей загальній схемі "company":
---   salon       (філії барбершопу)                 ~ department
---   barber      (барбери та персонал)              ~ employee
---   client      (клієнти)                          ~ customer
---   service     (послуги та косметика на продаж)   ~ product
---   visit_item  (надані послуги / продані товари)  ~ orders
+--   branch      (філія школи)            ~ department
+--   staff       (викладачі та персонал)  ~ employee
+--   student     (студенти)               ~ customer
+--   course      (курси)                  ~ product
+--   enrollment  (записи на курси/оплати) ~ orders
 -- =====================================================================
--- Запуск: сервер ubuntu, база wordpress (доступу до бази barbershop немає).
+-- Запуск: сервер ubuntu, база wordpress (доступу до бази courses немає).
 -- УВАГА: скрипт створює таблиці заново, тобто без даних.
 -- Щоб були дані для Лаб 4-7, після нього запустіть Лабу 3.1.
 -- =====================================================================
 
 USE wordpress;
 
--- Скидання: видаляємо таблиці барбершопу (якщо вже є), щоб скрипт можна було запускати повторно
-DROP TABLE IF EXISTS visit_item;
-DROP TABLE IF EXISTS visit;
-DROP TABLE IF EXISTS barber;
-DROP TABLE IF EXISTS client;
-DROP TABLE IF EXISTS service;
-DROP TABLE IF EXISTS salon;
+-- Скидання: видаляємо лише таблиці курсів (якщо вже є), щоб скрипт можна було запускати повторно
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS enrollment, contract, course, student, staff, branch;
+SET FOREIGN_KEY_CHECKS = 1;
 
--- Філії барбершопу. building_no - не обов'язкове
-CREATE TABLE salon (
-    salon_id    INT          NOT NULL,
-    salon_name  VARCHAR(30)  NOT NULL,
+-- Філії (навчальні центри) школи. building_no - не обов'язкове
+CREATE TABLE branch (
+    branch_id   INT          NOT NULL,
+    branch_name VARCHAR(30)  NOT NULL,
     city        VARCHAR(30)  NOT NULL DEFAULT 'Lviv',
     street      VARCHAR(40)  NOT NULL,
     building_no INT(3),
-    PRIMARY KEY (`salon_id`)
+    PRIMARY KEY (`branch_id`)
 );
 
--- Персонал: барбери, адміністратори, керівники.
--- head_id - безпосередній керівник (NULL у власника)
-CREATE TABLE barber (
-    barber_id   INT          NOT NULL,
+-- Персонал: викладачі (ментори), менеджери, адміністрація.
+-- head_id - безпосередній керівник (NULL у директора)
+CREATE TABLE staff (
+    staff_id    INT          NOT NULL,
     user_name   VARCHAR(30)  NOT NULL,
     first_name  VARCHAR(30)  NOT NULL,
     last_name   VARCHAR(30)  NOT NULL,
     position    VARCHAR(15)  NOT NULL,
     hire_date   DATE         NOT NULL,
-    salon_id    INT,
+    branch_id   INT,
     head_id     INT,
     rate        FLOAT        NOT NULL,
     bonus       FLOAT,
-    PRIMARY KEY (`barber_id`)
+    PRIMARY KEY (`staff_id`)
 );
 
--- Клієнти. discount - не обов'язкове
-CREATE TABLE client (
-    client_id    INT          NOT NULL AUTO_INCREMENT,
+-- Студенти. discount - не обов'язкове
+CREATE TABLE student (
+    student_id   INT          NOT NULL AUTO_INCREMENT,
     first_name   VARCHAR(30)  NOT NULL,
     last_name    VARCHAR(30)  NOT NULL,
     gender       VARCHAR(1)   NOT NULL,
@@ -61,47 +58,46 @@ CREATE TABLE client (
     phone_number INT(12)      NOT NULL,
     email        VARCHAR(50)  NOT NULL,
     discount     INT(2),
-    PRIMARY KEY (`client_id`)
+    PRIMARY KEY (`student_id`)
 );
 
--- Послуги та товари
---   category     - Haircut, Beard, Shave, Kids, Combo, Styling, Care
---   brand        - бренд косметики або 'House' для власних послуг
---   service_type - 'Service' (послуга) / 'Product' (товар)
---   duration_min - тривалість послуги, хв (0 для товарів)
---   stock        - залишок товару на складі (0 для послуг)
-CREATE TABLE service (
-    service_id          INT           NOT NULL,
-    service_name        VARCHAR(40)   NOT NULL,
-    service_description VARCHAR(150)  NOT NULL,
-    category            VARCHAR(15)   NOT NULL,
-    brand               VARCHAR(30)   NOT NULL,
-    service_type        VARCHAR(15)   NOT NULL,
-    duration_min        INT           NOT NULL,
-    stock               INT           NOT NULL,
-    price               FLOAT         NOT NULL,
-    PRIMARY KEY (`service_id`)
+-- Курси
+--   category        - напрям: Backend, Frontend, Mobile, Data Science, QA, DevOps
+--   language        - мова/технологія: Python, Java, JavaScript, C#, ...
+--   level           - Beginner / Intermediate / Advanced
+--   seats_available - вільні місця в найближчому потоці
+CREATE TABLE course (
+    course_id          INT           NOT NULL,
+    course_name        VARCHAR(40)   NOT NULL,
+    course_description VARCHAR(150)  NOT NULL,
+    category           VARCHAR(15)   NOT NULL,
+    language           VARCHAR(20)   NOT NULL,
+    level              VARCHAR(15)   NOT NULL,
+    duration_hours     INT           NOT NULL,
+    seats_available    INT           NOT NULL,
+    price              FLOAT         NOT NULL,
+    PRIMARY KEY (`course_id`)
 );
 
--- Надані послуги / продажі
-CREATE TABLE visit_item (
-    item_id        INT       NOT NULL AUTO_INCREMENT,
-    barber_id      INT       NOT NULL,
-    service_id     INT       NOT NULL,
-    client_id      INT       NOT NULL,
+-- Записи студентів на курси (продажі)
+CREATE TABLE enrollment (
+    enrollment_id  INT       NOT NULL AUTO_INCREMENT,
+    staff_id       INT       NOT NULL,
+    course_id      INT       NOT NULL,
+    student_id     INT       NOT NULL,
     payment_type   INT       NOT NULL,
-    visit_moment   DATETIME  NOT NULL,
-    amount         INT       NOT NULL,
-    PRIMARY KEY (`item_id`)
+    payment_moment DATETIME  NOT NULL,
+    seats          INT       NOT NULL,
+    PRIMARY KEY (`enrollment_id`)
 -- Зовнішні ключі
-ALTER TABLE barber ADD CONSTRAINT barber_fk0
-    FOREIGN KEY (`salon_id`) REFERENCES `salon`(`salon_id`);
-ALTER TABLE barber ADD CONSTRAINT barber_fk1
-    FOREIGN KEY (`head_id`) REFERENCES `barber`(`barber_id`);
-ALTER TABLE visit_item ADD CONSTRAINT visit_item_fk0
-    FOREIGN KEY (`barber_id`) REFERENCES `barber`(`barber_id`);
-ALTER TABLE visit_item ADD CONSTRAINT visit_item_fk1
-    FOREIGN KEY (`service_id`) REFERENCES `service`(`service_id`);
-ALTER TABLE visit_item ADD CONSTRAINT visit_item_fk2
-    FOREIGN KEY (`client_id`) REFERENCES `client`(`client_id`);
+ALTER TABLE staff ADD CONSTRAINT staff_fk0
+    FOREIGN KEY (`branch_id`) REFERENCES `branch`(`branch_id`);
+ALTER TABLE staff ADD CONSTRAINT staff_fk1
+    FOREIGN KEY (`head_id`) REFERENCES `staff`(`staff_id`);
+ALTER TABLE enrollment ADD CONSTRAINT enrollment_fk0
+    FOREIGN KEY (`staff_id`) REFERENCES `staff`(`staff_id`);
+ALTER TABLE enrollment ADD CONSTRAINT enrollment_fk1
+    FOREIGN KEY (`course_id`) REFERENCES `course`(`course_id`);
+ALTER TABLE enrollment ADD CONSTRAINT enrollment_fk2
+    FOREIGN KEY (`student_id`) REFERENCES `student`(`student_id`);
 );
