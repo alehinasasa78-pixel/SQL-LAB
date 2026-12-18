@@ -1,0 +1,334 @@
+-- =====================================================================
+-- Лабораторна робота 4. Мова SQL. Прості запити (Simple SQL Queries).
+-- Вибірка та аналіз даних з однієї таблиці.  БД: company
+-- =====================================================================
+USE company;
+
+-- ---------------------------------------------------------------------
+-- Завдання 4.1: Список всіх співробітників та вся інформація про них
+-- ---------------------------------------------------------------------
+SELECT
+    *
+FROM
+    employee;
+
+-- ---------------------------------------------------------------------
+-- Завдання 4.2: id, ім'я користувача, ім'я, прізвище, посада
+-- ---------------------------------------------------------------------
+SELECT
+    employee_id,
+    user_name,
+    first_name,
+    last_name,
+    position
+FROM
+    employee;
+
+-- ---------------------------------------------------------------------
+-- Завдання 4.3 (LIMIT): перші сім співробітників
+-- ---------------------------------------------------------------------
+SELECT
+    employee_id,
+    user_name,
+    first_name,
+    last_name,
+    position
+FROM
+    employee
+LIMIT 7;
+
+-- ---------------------------------------------------------------------
+-- Завдання 4.4 (DISTINCT): список унікальних посад
+-- ---------------------------------------------------------------------
+SELECT DISTINCT
+    position
+FROM
+    employee;
+
+-- ---------------------------------------------------------------------
+-- Завдання 4.5 (DISTINCT + ORDER BY): унікальні посади відсортовані
+-- ---------------------------------------------------------------------
+-- а) в алфавітному порядку
+SELECT DISTINCT
+    position
+FROM
+    employee
+ORDER BY
+    position ASC;
+
+-- б) у зворотньому порядку
+SELECT DISTINCT
+    position
+FROM
+    employee
+ORDER BY
+    position DESC;
+
+-- ---------------------------------------------------------------------
+-- Завдання 4.6 (WHERE): працівники на посаді Seller,
+-- відсортовані за датою прийому на роботу
+-- ---------------------------------------------------------------------
+SELECT
+    employee_id,
+    user_name,
+    first_name,
+    last_name,
+    position,
+    employment_date
+FROM
+    employee
+WHERE
+    position = 'Seller'
+ORDER BY
+    employment_date ASC;
+
+-- ---------------------------------------------------------------------
+-- Завдання 4.7 (AND, OR): Seller і Consultant, прийняті після 01.01.2013,
+-- відсортовані за датою прийому у зворотньому порядку
+-- ---------------------------------------------------------------------
+SELECT
+    employee_id,
+    user_name,
+    last_name,
+    first_name,
+    position,
+    employment_date
+FROM
+    employee
+WHERE
+    (
+        position = 'Seller'
+        OR
+        position = 'Consultant'
+    )
+    AND
+    employment_date > '2013-01-01'
+ORDER BY
+    employment_date DESC;
+
+-- ---------------------------------------------------------------------
+-- Завдання 4.8 (IN, LIKE, NOT): Seller, Consultant, Senior Consultant,
+-- прийняті після 01.01.2013, у зворотньому порядку дати прийому
+-- ---------------------------------------------------------------------
+-- Solution 1: IN
+SELECT
+    last_name,
+    first_name,
+    position,
+    employment_date
+FROM
+    employee
+WHERE
+    position IN ('Seller', 'Consultant', 'Senior Consultant')
+    AND employment_date > '2013-01-01'
+ORDER BY
+    employment_date DESC;
+
+-- Solution 2: LIKE + NOT LIKE
+-- 'S_____'        - рівно 6 символів, починається на S  -> Seller
+-- '%Consultant'   - Consultant, Senior Consultant, Assistant Consultant
+-- NOT LIKE 'A%'   - відкидаємо Assistant Consultant
+SELECT
+    last_name,
+    first_name,
+    position,
+    employment_date
+FROM
+    employee
+WHERE
+    (
+        position LIKE 'S_____'
+        OR
+        (position LIKE '%Consultant' AND position NOT LIKE 'A%')
+    )
+    AND employment_date > '2013-01-01'
+ORDER BY
+    employment_date DESC;
+
+-- ---------------------------------------------------------------------
+-- Завдання 4.9 (NULL / NOT NULL): працівники, що належать до департаменту,
+-- а також ті, що не мають менеджера; сортування за id керівника
+-- ---------------------------------------------------------------------
+SELECT
+    employee_id,
+    last_name,
+    first_name,
+    position,
+    manager_id,
+    department_id
+FROM
+    employee
+WHERE
+    manager_id IS NULL
+    OR
+    department_id IS NOT NULL
+ORDER BY
+    manager_id ASC;
+
+-- ---------------------------------------------------------------------
+-- Завдання 4.10 (BETWEEN): отримали премію та прийняті у 2016 році
+-- ---------------------------------------------------------------------
+SELECT
+    last_name,
+    first_name,
+    position,
+    employment_date,
+    bonus
+FROM
+    employee
+WHERE
+    bonus IS NOT NULL
+    AND employment_date BETWEEN '2016-01-01' AND '2016-12-31'
+ORDER BY
+    last_name ASC;
+
+-- ---------------------------------------------------------------------
+-- Завдання 4.11 (CASE): залученість до процесу продажу за посадою
+-- ---------------------------------------------------------------------
+SELECT
+    last_name,
+    first_name,
+    position,
+    CASE
+        WHEN position = 'Senior Consultant'               THEN 'Can Sales, Consulting and Lead'
+        WHEN position = 'Consultant'                      THEN 'Can Sales and Consulting'
+        WHEN position = 'Assistant Consultant'            THEN 'Can only Consulting'
+        WHEN position = 'Seller'                          THEN 'Can only Sale'
+        ELSE 'Service Roles'
+    END AS 'Relation to Customer'
+FROM
+    employee
+ORDER BY
+    last_name;
+
+-- ---------------------------------------------------------------------
+-- Завдання 4.12 (Aliases): перейменування заголовків колонок
+-- ---------------------------------------------------------------------
+SELECT
+    last_name       AS 'Last Name',
+    first_name      AS 'First Name',
+    position        AS 'Title',
+    employment_date AS 'Hire Date'
+FROM
+    employee;
+
+
+-- =====================================================================
+-- ДОМАШНЄ ЗАВДАННЯ (таблиці customer, invoice, product)
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- ДЗ 1. Клієнти, зареєстровані в компанії (всі поля), сортування за прізвищем
+-- ---------------------------------------------------------------------
+SELECT
+    *
+FROM
+    customer
+ORDER BY
+    last_name ASC,
+    first_name ASC;
+
+-- ---------------------------------------------------------------------
+-- ДЗ 2. Унікальні назви виробників за алфавітом
+-- ---------------------------------------------------------------------
+SELECT DISTINCT
+    manufacture
+FROM
+    product
+ORDER BY
+    manufacture ASC;
+
+-- ---------------------------------------------------------------------
+-- ДЗ 3. Коротка інформація про продукти виробника 'DELL',
+-- впорядкована за назвою продукту
+-- ---------------------------------------------------------------------
+SELECT
+    product_name,
+    manufacture,
+    category,
+    product_type,
+    price
+FROM
+    product
+WHERE
+    manufacture = 'DELL'
+ORDER BY
+    product_name ASC;
+
+-- ---------------------------------------------------------------------
+-- ДЗ 4. Клієнти-жінки 1990-2000 років народження, сортування за прізвищем
+-- (стать у полі genger зберігається однією літерою: 'F' - жінка, 'M' - чоловік)
+-- ---------------------------------------------------------------------
+SELECT
+    first_name,
+    last_name,
+    genger,
+    birth_date,
+    phone_number
+FROM
+    customer
+WHERE
+    genger = 'F'
+    AND birth_date BETWEEN '1990-01-01' AND '2000-12-31'
+ORDER BY
+    last_name ASC;
+
+-- Перед ДЗ 5-6 корисно переглянути, як записані категорії товарів
+-- та обсяг накопичувача (в назві / описі):
+SELECT DISTINCT product_type, category FROM product ORDER BY product_type, category;
+
+-- ---------------------------------------------------------------------
+-- ДЗ 5. Наявні на складі (amount > 0) ноутбуки з накопичувачем 512 ГБ
+-- ---------------------------------------------------------------------
+SELECT
+    *
+FROM
+    product
+WHERE
+    category = 'Notebook'
+    AND amount > 0
+    AND (
+            product_description LIKE '%512GB%'
+         OR product_description LIKE '%512 GB%'
+         OR product_name        LIKE '%512GB%'
+         OR product_name        LIKE '%512 GB%'
+        )
+ORDER BY
+    product_name;
+
+-- ---------------------------------------------------------------------
+-- ДЗ 6. Наявні на складі ноутбуки АБО настільні комп'ютери
+-- з накопичувачем 512 ГБ АБО 1 ТБ
+-- ---------------------------------------------------------------------
+SELECT
+    *
+FROM
+    product
+WHERE
+    (category = 'Notebook' OR category LIKE '%Desktop%' OR category LIKE '%PC%')
+    AND amount > 0
+    AND (
+            product_description LIKE '%512GB%'
+         OR product_description LIKE '%512 GB%'
+         OR product_description LIKE '%1TB%'
+         OR product_description LIKE '%1 TB%'
+         OR product_name        LIKE '%512GB%'
+         OR product_name        LIKE '%512 GB%'
+         OR product_name        LIKE '%1TB%'
+         OR product_name        LIKE '%1 TB%'
+        )
+ORDER BY
+    category,
+    product_name;
+
+-- ---------------------------------------------------------------------
+-- ДЗ 7. Всі покупки неавторизованих покупців (customer_id IS NULL)
+-- ---------------------------------------------------------------------
+SELECT
+    *
+FROM
+    invoice
+WHERE
+    customer_id IS NULL
+ORDER BY
+    transaction_moment;
