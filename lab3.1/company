@@ -1,0 +1,126 @@
+-- =====================================================================
+-- Лабораторна робота 3.1. Фізична модель БД "company" засобами MySQL
+-- Порядок виконання:
+--   1) виконати ../Lab_3/company.sql  (створює БД та початкові таблиці)
+--   2) виконати цей скрипт            (invoice + зміни структури)
+--   3) завантажити дані: test_data.sql або "Load of Data to DB.sql"
+--   (перевірка даних - в кінці файлу даних)
+-- =====================================================================
+
+USE company;
+
+-- ---------------------------------------------------------------------
+-- 1. CREATE TABLE: таблиця invoice (рахунок / чек)
+--    Одне замовлення (invoice) оформлює один продавець, воно містить
+--    один або більше товарів (рядки в orders).
+--    customer_id може бути NULL - купувати можуть і незареєстровані клієнти.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `invoice` (
+    `invoice_id`         BIGINT   NOT NULL,
+    `employee_id`        INT          NOT NULL,
+    `customer_id`        INT,
+    `payment_method`     INT          NOT NULL,
+    `transaction_moment` DATETIME     NOT NULL,
+    `status`             VARCHAR(10)  NOT NULL
+);
+
+-- ---------------------------------------------------------------------
+-- 2. PRIMARY KEY для invoice
+-- ---------------------------------------------------------------------
+ALTER TABLE invoice
+    ADD PRIMARY KEY (invoice_id);
+
+-- ---------------------------------------------------------------------
+-- 3. ALTER TABLE orders: прибираємо зв'язки, що переходять в invoice
+--    (продавець і покупець тепер вказуються в рахунку, а не в кожному рядку)
+-- ---------------------------------------------------------------------
+ALTER TABLE orders DROP FOREIGN KEY orders_fk0;   -- orders.employee_id -> employee
+ALTER TABLE orders DROP FOREIGN KEY orders_fk2;   -- orders.customer_id -> customer
+
+-- 3.1 ADD COLUMN
+ALTER TABLE orders ADD invoice_id     BIGINT NOT NULL;
+ALTER TABLE orders ADD order_datetime DATETIME   NOT NULL;
+ALTER TABLE orders ADD quantity       INT        NOT NULL;
+
+-- 3.2 DROP COLUMN
+ALTER TABLE orders DROP COLUMN transaction_type;
+ALTER TABLE orders DROP COLUMN transaction_moment;
+ALTER TABLE orders DROP COLUMN amount;
+ALTER TABLE orders DROP COLUMN employee_id;
+ALTER TABLE orders DROP COLUMN customer_id;
+
+-- ---------------------------------------------------------------------
+-- 4. MODIFY COLUMN: зміна типу та розміру атрибутів
+--    phone_number: INT не вміщує 12-значний номер (max 2 147 483 647) -> BIGINT
+--    position:     VARCHAR(15) замало для 'Administrative assistant' -> VARCHAR(30)
+-- ---------------------------------------------------------------------
+ALTER TABLE customer MODIFY phone_number BIGINT NOT NULL;
+ALTER TABLE employee MODIFY position     VARCHAR(30) NOT NULL;
+
+-- ---------------------------------------------------------------------
+-- 5. NOT NULL / NULL обмеження для department
+-- ---------------------------------------------------------------------
+ALTER TABLE department MODIFY street      VARCHAR(50) NOT NULL;  -- обов'язкове
+ALTER TABLE department MODIFY building_no INT;                -- не обов'язкове
+
+-- ---------------------------------------------------------------------
+-- 6. FOREIGN KEY: нові зв'язки
+-- ---------------------------------------------------------------------
+ALTER TABLE orders
+    ADD CONSTRAINT orders_fk3
+    FOREIGN KEY (invoice_id)
+    REFERENCES invoice(invoice_id);
+
+ALTER TABLE invoice
+    ADD CONSTRAINT invoice_fk0
+    FOREIGN KEY (employee_id)
+    REFERENCES employee(employee_id);
+
+ALTER TABLE invoice
+    ADD CONSTRAINT invoice_fk1
+    FOREIGN KEY (customer_id)
+    REFERENCES customer(customer_id);
+
+-- ---------------------------------------------------------------------
+-- 7. UNIQUE та DEFAULT (з методички)
+-- ---------------------------------------------------------------------
+ALTER TABLE employee
+    ADD UNIQUE (user_name);
+
+ALTER TABLE department
+    ALTER city SET DEFAULT 'Lviv';
+
+-- =====================================================================
+-- ДОМАШНЄ ЗАВДАННЯ, п.2
+-- Аналіз предметної області: додаткові обмеження UNIQUE та DEFAULT
+-- =====================================================================
+
+-- Назва представництва не повинна повторюватися
+ALTER TABLE department ADD CONSTRAINT department_name_uq UNIQUE (department_name);
+
+-- Електронна пошта однозначно ідентифікує клієнта
+ALTER TABLE customer   ADD CONSTRAINT customer_email_uq  UNIQUE (email);
+
+-- Знижка за замовчуванням відсутня
+ALTER TABLE customer   ALTER discount SET DEFAULT 0;
+
+-- Новий товар без вказаної кількості - 0 одиниць на складі
+ALTER TABLE product    ALTER amount   SET DEFAULT 0;
+
+-- У рядку замовлення за замовчуванням 1 одиниця товару
+ALTER TABLE orders     ALTER quantity SET DEFAULT 1;
+
+-- Час операції за замовчуванням - поточний момент
+ALTER TABLE orders  MODIFY order_datetime     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE invoice MODIFY transaction_moment DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+-- Бонус за замовчуванням не нараховано
+ALTER TABLE employee   ALTER bonus SET DEFAULT NULL;
+
+-- Підсумкова структура таблиць
+SHOW CREATE TABLE department;
+SHOW CREATE TABLE employee;
+SHOW CREATE TABLE customer;
+SHOW CREATE TABLE product;
+SHOW CREATE TABLE invoice;
+SHOW CREATE TABLE orders;
