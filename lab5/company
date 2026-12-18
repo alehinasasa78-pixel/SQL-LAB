@@ -1,0 +1,366 @@
+-- =====================================================================
+-- Лабораторна робота 5. Вибірка та аналіз даних з кількох таблиць.
+-- SQL Joins.  БД: company
+-- =====================================================================
+USE company;
+
+-- ---------------------------------------------------------------------
+-- Завдання 5.1 (Aliases): список всіх керівників (CEO, Manager)
+-- Таблиця -> "Менеджери"
+-- ---------------------------------------------------------------------
+SELECT
+    Менеджери.employee_id     AS "Manager ID",
+    Менеджери.last_name       AS "Manager Last Name",
+    Менеджери.first_name      AS 'Manager First Name',
+    Менеджери.position        AS 'Manager Title',
+    Менеджери.employment_date AS 'Manager Hire Date'
+FROM
+    employee AS Менеджери
+WHERE
+    Менеджери.position IN ('CEO', 'Manager')
+ORDER BY
+    Менеджери.employee_id;
+
+-- ---------------------------------------------------------------------
+-- Завдання 5.2 (Self Join): всі працівники та їх керівники
+-- Таблиці -> "Працівники", "Менеджери"
+-- ---------------------------------------------------------------------
+SELECT
+    Працівники.employee_id     AS "Employee ID",
+    Працівники.last_name       AS "Employee Last Name",
+    Працівники.first_name      AS 'Employee First Name',
+    Працівники.position        AS 'Employee Title',
+    Працівники.employment_date AS 'Hire Date',
+    Менеджери.employee_id      AS "Manager ID",
+    Менеджери.last_name        AS "Manager Last Name",
+    Менеджери.first_name       AS 'Manager First Name',
+    Менеджери.position         AS 'Manager Title',
+    Менеджери.employment_date  AS 'Manager Hire Date'
+FROM
+    employee AS Працівники,
+    employee AS Менеджери
+WHERE
+    Працівники.manager_id = Менеджери.employee_id
+ORDER BY
+    Працівники.employee_id;
+
+-- ---------------------------------------------------------------------
+-- Завдання 5.3 (Equijoin): всі працівники та назви департаментів
+-- Таблиці -> "Працівники", "Департамент"
+-- ---------------------------------------------------------------------
+SELECT
+    Працівники.employee_id      AS "Employee ID",
+    Працівники.last_name        AS "Employee Last Name",
+    Працівники.first_name       AS 'Employee First Name',
+    Працівники.position         AS 'Employee Title',
+    Департамент.department_name AS 'Department Name'
+FROM
+    employee   AS Працівники,
+    department AS Департамент
+WHERE
+    Працівники.department_id = Департамент.department_id
+ORDER BY
+    Працівники.employee_id;
+
+-- ---------------------------------------------------------------------
+-- Завдання 5.4 (INNER JOIN): працівники, які здійснювали продажі
+-- ---------------------------------------------------------------------
+SELECT
+    e.employee_id        AS "Employee ID",
+    e.last_name          AS "Employee Last Name",
+    e.first_name         AS 'Employee First Name',
+    e.position           AS 'Employee Title',
+    i.invoice_id         AS 'Invoice',
+    i.transaction_moment AS 'Transaction moment'
+FROM
+    employee AS e
+INNER JOIN
+    invoice AS i
+ON
+    e.employee_id = i.employee_id
+ORDER BY
+    i.transaction_moment;
+
+-- ---------------------------------------------------------------------
+-- Завдання 5.5 (NATURAL JOIN): те саме через NATURAL JOIN
+-- (спільний стовпець employee + invoice - лише employee_id)
+-- ---------------------------------------------------------------------
+SELECT
+    e.employee_id        AS "Employee ID",
+    e.last_name          AS "Employee Last Name",
+    e.first_name         AS 'Employee First Name',
+    e.position           AS 'Employee Title',
+    i.invoice_id         AS 'Invoice',
+    i.transaction_moment AS 'Transaction moment'
+FROM
+    employee AS e
+NATURAL JOIN
+    invoice AS i
+ORDER BY
+    i.transaction_moment;
+
+-- ---------------------------------------------------------------------
+-- Завдання 5.6 (JOIN many tables): продажі - працівник + клієнт
+-- ---------------------------------------------------------------------
+SELECT
+    e.employee_id        AS "Employee ID",
+    e.last_name          AS "Employee Last Name",
+    e.first_name         AS 'Employee First Name',
+    e.position           AS 'Employee Title',
+    i.invoice_id         AS 'Invoice',
+    i.transaction_moment AS 'Transaction moment',
+    c.customer_id        AS "Customer ID",
+    c.last_name          AS "Customer Last Name",
+    c.first_name         AS 'Customer First Name'
+FROM
+    employee AS e
+JOIN
+    invoice AS i
+ON
+    e.employee_id = i.employee_id
+JOIN
+    customer AS c
+ON
+    i.customer_id = c.customer_id
+ORDER BY
+    i.transaction_moment;
+
+-- ---------------------------------------------------------------------
+-- Завдання 5.7 (LEFT JOIN): продажі неавторизованим клієнтам
+-- ---------------------------------------------------------------------
+SELECT
+    e.employee_id        AS "Employee ID",
+    e.last_name          AS "Employee Last Name",
+    e.first_name         AS 'Employee First Name',
+    e.position           AS 'Employee Title',
+    i.invoice_id         AS 'Invoice',
+    i.customer_id        AS 'Invoice Customer ID',
+    i.transaction_moment AS 'Transaction moment',
+    c.customer_id        AS 'Customer ID',
+    c.last_name          AS 'Customer Last Name',
+    c.first_name         AS 'Customer First Name'
+FROM
+    employee AS e
+NATURAL JOIN
+    invoice AS i
+LEFT JOIN
+    customer AS c
+USING (customer_id)
+WHERE
+    i.customer_id IS NULL
+ORDER BY
+    i.transaction_moment;
+
+-- ---------------------------------------------------------------------
+-- Завдання 5.8 (LEFT/RIGHT JOIN): організаційна структура компанії
+-- всі працівники + їх менеджер + департамент
+-- ---------------------------------------------------------------------
+SELECT
+    -- Employee as e
+    e.employee_id     AS 'Employee ID',
+    e.last_name       AS 'Employee Last Name',
+    e.first_name      AS 'Employee First Name',
+    e.position        AS 'Employee Position',
+    e.manager_id      AS 'Employee Manager ID',
+    e.department_id   AS 'Employee Department ID',
+    -- Manager as m
+    m.employee_id     AS 'Manager ID',
+    m.last_name       AS 'Manager Last Name',
+    m.first_name      AS 'Manager First Name',
+    m.position        AS 'Manager Position',
+    m.department_id   AS 'Manager Department ID',
+    -- Department as d
+    d.department_id   AS 'Department ID',
+    d.department_name AS 'Department Name',
+    d.city            AS 'Department City'
+FROM
+    department AS d
+RIGHT JOIN
+    employee AS e
+ON
+    e.department_id = d.department_id
+LEFT JOIN
+    employee AS m
+ON
+    e.manager_id = m.employee_id
+ORDER BY
+    e.employee_id;
+
+-- ---------------------------------------------------------------------
+-- Завдання 5.9 (UNION): хто може / не може консультувати
+-- ---------------------------------------------------------------------
+SELECT
+    employee_id,
+    first_name,
+    last_name,
+    position,
+    'Consulting' AS Responsibility
+FROM
+    employee
+WHERE
+    position LIKE '%Consultant%'
+UNION
+SELECT
+    employee_id,
+    first_name,
+    last_name,
+    position,
+    'Not Consulting'
+FROM
+    employee
+WHERE
+    position NOT LIKE '%Consultant%'
+ORDER BY
+    last_name;
+
+
+-- =====================================================================
+-- ДОМАШНЄ ЗАВДАННЯ
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- ДЗ 1. Всі замовлені товари + клієнт + момент транзакції по інвойсу.
+-- Сортування за Orders ID. Різні методи запитів з кількох таблиць.
+-- LEFT JOIN до customer - щоб не загубити покупки незареєстрованих
+-- клієнтів (customer_id = NULL).
+-- ---------------------------------------------------------------------
+
+-- Спосіб 1: JOIN ... ON
+SELECT
+    orders.orders_id           AS 'Orders ID',
+    product.product_name       AS 'Product name',
+    product.category           AS 'Product category',
+    invoice.invoice_id         AS 'Invoice ID',
+    invoice.transaction_moment AS 'Transaction moment',
+    customer.last_name         AS 'Customer last name',
+    customer.first_name        AS 'Customer first name'
+FROM
+    orders
+JOIN
+    product  ON orders.product_id  = product.product_id
+JOIN
+    invoice  ON orders.invoice_id  = invoice.invoice_id
+LEFT JOIN
+    customer ON invoice.customer_id = customer.customer_id
+ORDER BY
+    orders.orders_id;
+
+-- Спосіб 2: Equijoin (таблиці через кому + умова в WHERE)
+-- (виводить лише продажі зареєстрованим клієнтам)
+SELECT
+    orders.orders_id           AS 'Orders ID',
+    product.product_name       AS 'Product name',
+    product.category           AS 'Product category',
+    invoice.invoice_id         AS 'Invoice ID',
+    invoice.transaction_moment AS 'Transaction moment',
+    customer.last_name         AS 'Customer last name',
+    customer.first_name        AS 'Customer first name'
+FROM
+    orders,
+    product,
+    invoice,
+    customer
+WHERE
+    orders.product_id   = product.product_id
+    AND orders.invoice_id   = invoice.invoice_id
+    AND invoice.customer_id = customer.customer_id
+ORDER BY
+    orders.orders_id;
+
+-- Спосіб 3: JOIN ... USING
+SELECT
+    orders.orders_id           AS 'Orders ID',
+    product.product_name       AS 'Product name',
+    product.category           AS 'Product category',
+    invoice.invoice_id         AS 'Invoice ID',
+    invoice.transaction_moment AS 'Transaction moment',
+    customer.last_name         AS 'Customer last name',
+    customer.first_name        AS 'Customer first name'
+FROM
+    orders
+JOIN      product  USING (product_id)
+JOIN      invoice  USING (invoice_id)
+LEFT JOIN customer USING (customer_id)
+ORDER BY
+    orders.orders_id;
+
+-- Спосіб 4: NATURAL JOIN
+-- orders-invoice: спільний invoice_id; +product: product_id; +customer: customer_id
+SELECT
+    orders.orders_id           AS 'Orders ID',
+    product.product_name       AS 'Product name',
+    product.category           AS 'Product category',
+    invoice.invoice_id         AS 'Invoice ID',
+    invoice.transaction_moment AS 'Transaction moment',
+    customer.last_name         AS 'Customer last name',
+    customer.first_name        AS 'Customer first name'
+FROM
+    orders
+NATURAL JOIN      invoice
+NATURAL JOIN      product
+NATURAL LEFT JOIN customer
+ORDER BY
+    orders.orders_id;
+
+-- ---------------------------------------------------------------------
+-- ДЗ 2. Співробітники відділу "Меркурій" (Mercury) і всі товари,
+-- замовлені з '2023-07-01' по '2023-10-01' включно.
+-- ---------------------------------------------------------------------
+SELECT
+    orders.orders_id           AS 'Orders ID',
+    employee.last_name         AS 'Employee last name',
+    employee.first_name        AS 'Employee first name',
+    department.department_name AS 'Department',
+    product.product_name       AS 'Product name',
+    product.category           AS 'Product category',
+    invoice.invoice_id         AS 'Invoice ID',
+    invoice.transaction_moment AS 'Transaction moment',
+    customer.last_name         AS 'Customer last name',
+    customer.first_name        AS 'Customer first name'
+FROM
+    orders
+JOIN
+    product    ON orders.product_id     = product.product_id
+JOIN
+    invoice    ON orders.invoice_id     = invoice.invoice_id
+JOIN
+    employee   ON invoice.employee_id   = employee.employee_id
+JOIN
+    department ON employee.department_id = department.department_id
+LEFT JOIN
+    customer   ON invoice.customer_id   = customer.customer_id
+WHERE
+    department.department_name IN ('Mercury', 'Меркурій')
+    AND invoice.transaction_moment >= '2023-07-01'
+    AND invoice.transaction_moment <  '2023-10-02'   -- включно з 2023-10-01
+ORDER BY
+    orders.orders_id;
+
+-- ---------------------------------------------------------------------
+-- ДЗ 3. Всі клієнти, клієнти без замовлень і замовлення без клієнтів.
+-- MySQL не підтримує FULL OUTER JOIN -> емуляція LEFT JOIN UNION RIGHT JOIN.
+-- Сортування за Invoice ID.
+-- ---------------------------------------------------------------------
+SELECT
+    c.customer_id        AS 'Customer ID',
+    c.last_name          AS 'Last Name',
+    c.first_name         AS 'First Name',
+    i.invoice_id         AS 'Invoice ID',
+    i.transaction_moment AS 'Transaction Moment'
+FROM
+    customer AS c
+LEFT JOIN
+    invoice AS i ON c.customer_id = i.customer_id
+UNION
+SELECT
+    c.customer_id,
+    c.last_name,
+    c.first_name,
+    i.invoice_id,
+    i.transaction_moment
+FROM
+    customer AS c
+RIGHT JOIN
+    invoice AS i ON c.customer_id = i.customer_id
+ORDER BY
+    `Invoice ID`;
