@@ -1,0 +1,108 @@
+-- =====================================================================
+-- Лабораторна робота 3. Фізична модель бази даних "company"
+-- Домашнє завдання, п.1: скрипт фізичної моделі (експорт з erd.dbdesigner.net)
+-- СУБД: MySQL 8.x
+-- Далі окремо: Lab_3.1/lab3_1_company_alter.sql, потім Lab_3.1/test_data.sql
+-- =====================================================================
+
+CREATE DATABASE IF NOT EXISTS company;
+USE company;
+
+-- Скидання: видаляємо таблиці (якщо вже є), щоб скрипт можна було запускати повторно
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS orders, invoice, product, customer, employee, department;
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ---------------------------------------------------------------------
+-- Представництва (відділи) компанії
+-- building_no - поле не обов'язкове
+-- ---------------------------------------------------------------------
+CREATE TABLE `department` (
+    `department_id`   INT          NOT NULL,
+    `department_name` VARCHAR(30)  NOT NULL,
+    `city`            VARCHAR(30)  NOT NULL DEFAULT 'Lviv',
+    `street`          VARCHAR(40)  NOT NULL,
+    `building_no`     INT,
+    PRIMARY KEY (`department_id`)
+);
+
+-- ---------------------------------------------------------------------
+-- Працівники
+-- department_id та manager_id можуть бути NULL (напр. CEO не має керівника)
+-- ---------------------------------------------------------------------
+CREATE TABLE `employee` (
+    `employee_id`     INT          NOT NULL,
+    `user_name`       VARCHAR(30)  NOT NULL,
+    `first_name`      VARCHAR(30)  NOT NULL,
+    `last_name`       VARCHAR(30)  NOT NULL,
+    `position`        VARCHAR(15)  NOT NULL,
+    `employment_date` DATE         NOT NULL,
+    `department_id`   INT,
+    `manager_id`      INT,
+    `rate`            FLOAT        NOT NULL,
+    `bonus`           FLOAT,
+    PRIMARY KEY (`employee_id`)
+);
+
+-- ---------------------------------------------------------------------
+-- Клієнти
+-- discount - поле не обов'язкове
+-- ---------------------------------------------------------------------
+CREATE TABLE `customer` (
+    `customer_id`  INT          NOT NULL AUTO_INCREMENT,
+    `first_name`   VARCHAR(30)  NOT NULL,
+    `last_name`    VARCHAR(30)  NOT NULL,
+    `genger`       VARCHAR(1)   NOT NULL,
+    `birth_date`   DATE         NOT NULL,
+    `phone_number` INT      NOT NULL,
+    `email`        VARCHAR(50)  NOT NULL,
+    `discount`     INT,
+    PRIMARY KEY (`customer_id`)
+);
+
+-- ---------------------------------------------------------------------
+-- Товари
+-- ---------------------------------------------------------------------
+CREATE TABLE `product` (
+    `product_id`          INT           NOT NULL,
+    `product_name`        VARCHAR(40)   NOT NULL,
+    `product_description` VARCHAR(150)  NOT NULL,
+    `category`            VARCHAR(15)   NOT NULL,
+    `manufacture`         VARCHAR(30)   NOT NULL,
+    `product_type`        VARCHAR(15)   NOT NULL,
+    `amount`              INT           NOT NULL,
+    `price`               FLOAT         NOT NULL,
+    PRIMARY KEY (`product_id`)
+);
+
+-- ---------------------------------------------------------------------
+-- Продажі (замовлення)
+-- ---------------------------------------------------------------------
+CREATE TABLE `orders` (
+    `orders_id`          INT       NOT NULL AUTO_INCREMENT,
+    `employee_id`        INT       NOT NULL,
+    `product_id`         INT       NOT NULL,
+    `customer_id`        INT       NOT NULL,
+    `transaction_type`   INT       NOT NULL,
+    `transaction_moment` DATETIME  NOT NULL,
+    `amount`             INT       NOT NULL,
+    PRIMARY KEY (`orders_id`)
+);
+
+-- ---------------------------------------------------------------------
+-- Зовнішні ключі (зв'язки між таблицями)
+-- ---------------------------------------------------------------------
+ALTER TABLE `employee` ADD CONSTRAINT `employee_fk0`
+    FOREIGN KEY (`department_id`) REFERENCES `department`(`department_id`);
+
+ALTER TABLE `employee` ADD CONSTRAINT `employee_fk1`
+    FOREIGN KEY (`manager_id`) REFERENCES `employee`(`employee_id`);
+
+ALTER TABLE `orders` ADD CONSTRAINT `orders_fk0`
+    FOREIGN KEY (`employee_id`) REFERENCES `employee`(`employee_id`);
+
+ALTER TABLE `orders` ADD CONSTRAINT `orders_fk1`
+    FOREIGN KEY (`product_id`) REFERENCES `product`(`product_id`);
+
+ALTER TABLE `orders` ADD CONSTRAINT `orders_fk2`
+    FOREIGN KEY (`customer_id`) REFERENCES `customer`(`customer_id`);
